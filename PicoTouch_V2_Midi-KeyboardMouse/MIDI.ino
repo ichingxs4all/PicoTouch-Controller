@@ -11,6 +11,20 @@ void handleNoteOff(byte channel, byte pitch, byte velocity) {
   // Note that NoteOn messages with 0 velocity are interpreted as NoteOffs.
 }
 
+// Control changes from USB. Watches for the unlock sequence of the control panel:
+// both unlock messages in order, directly followed by CC 28.
+void handleUsbControlChange(byte channel, byte number, byte value) {
+  static int unlockStep = 0;  // 1 = first unlock message seen, 2 = both seen
+  if (channel == controlChannel) {
+    modeUnlocked = (unlockStep == 2 && number == 28);
+    if (number == unlockCC1 && value == unlockValue1) unlockStep = 1;
+    else if (unlockStep == 1 && number == unlockCC2 && value == unlockValue2) unlockStep = 2;
+    else unlockStep = 0;
+  }
+  handleControlChange(channel, number, value);
+  modeUnlocked = false;  // Only for this message, never for the serial MIDI input
+}
+
 void handleControlChange(byte channel, byte number, byte value) {
   if (channel == controlChannel) {
     digitalWrite(LED_BUILTIN, HIGH);
@@ -30,15 +44,8 @@ void handleControlChange(byte channel, byte number, byte value) {
         }
         break;
       
-      case 16:  //scale
-        if (value == 0) {
-          scale = 0;
-          if (debug) Serial.println("Scale Chromatic");
-        }
-        if (value == 1) {
-          scale = 1;
-          if (debug) Serial.println("Scale Pentatonic ");
-        }
+      case 16:  //scale, see Scales.ino
+        setScale(value);
         break;
 
       case 17:  //transpose
@@ -185,10 +192,98 @@ void handleControlChange(byte channel, byte number, byte value) {
         }
         break;
 
+      case 28:  //Pads: 0 = MIDI, 1 = keyboard, 2 = mouse
+        if (value == MODE_MIDI || (value <= MODE_MOUSE && modeUnlocked)) {
+          setOutputMode(value);
+          if (debug) {
+            Serial.print("Mode = ");
+            Serial.println(outputMode);
+          }
+        }
+        break;
+
+      case 29:  //Pads also send MIDI in keyboard and mouse mode on / off
+        if (value <= 1) midiWithHid = value;
+        if (debug) Serial.println(midiWithHid ? "MIDI with keyboard/mouse ON" : "MIDI with keyboard/mouse OFF");
+        break;
+
+      case 30:  //Mouse pointer speed
+        if (value > 0) mouseSpeed = value;
+        if (debug) {
+          Serial.print("Mouse speed = ");
+          Serial.println(mouseSpeed);
+        }
+        break;
+
+      case 31:  //Pots move the mouse on / off
+        if (value <= 1) mousePots = value;
+        if (debug) Serial.println(mousePots ? "Mouse pots ON" : "Mouse pots OFF");
+        break;
+
+      case settingsRequestCC:  //Report all settings over USB
+        if (value == 1) nextSetting = 0;
+        break;
+
       default:
+        if (number >= firstKeyCC && number < firstKeyCC + touch_count) {  //Key for one pad
+          touch_key[number - firstKeyCC] = midiValueToKey(value);
+          if (debug) {
+            Serial.print("Key for pad ");
+            Serial.print(number - firstKeyCC + 1);
+            Serial.print(" = ");
+            Serial.println(touch_key[number - firstKeyCC]);
+          }
+        }
         break;
     }
   }
   delay(10);
   digitalWrite(LED_BUILTIN, LOW);
+}
+
+// The current value of a setting, or -1 if there is none with this CC number
+int settingValue(int number) {
+  switch (number) {
+    case 13: return debug;
+    case 14: return split;
+    case 15: return midiChannelB;
+    case 16: return scale;
+    case 17: return transpose;
+    case 18: return midiChannelA;
+    case 20: return MIDI.getThruState();
+    case 21: return enablePot0 ? controlNo1 : 0;
+    case 22: return enablePot1 ? controlNo2 : 0;
+    case 23: return enablePot2 ? controlNo3 : 0;
+    case 24: return aftEnable;
+    case 25: return cctEnable;
+    case 26: return noteEnable;
+    case 27: return cctEnable ? cctNo : 0;
+    case 28: return outputMode;
+    case 29: return midiWithHid;
+    case 30: return mouseSpeed;
+    case 31: return mousePots;
+  }
+  if (number >= firstKeyCC && number < firstKeyCC + touch_count) {
+    return keyToMidiValue(touch_key[number - firstKeyCC]);
+  }
+  return -1;
+}
+
+// After a request, send the settings a few at a time so the USB buffer never
+// fills up. The request CC with value 0 marks the end.
+void sendSettings() {
+  if (nextSetting < 0) return;
+  int sent = 0;
+  while (sent < 4 && nextSetting < firstKeyCC + touch_count) {
+    int value = settingValue(nextSetting);
+    if (value >= 0) {
+      usbMIDI.sendControlChange(nextSetting, value, controlChannel);
+      sent++;
+    }
+    nextSetting++;
+  }
+  if (nextSetting >= firstKeyCC + touch_count) {
+    usbMIDI.sendControlChange(settingsRequestCC, 0, controlChannel);
+    nextSetting = -1;
+  }
 }
