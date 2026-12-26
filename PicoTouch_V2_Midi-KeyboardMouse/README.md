@@ -12,7 +12,7 @@ Libraries: MIDI Library, Control Surface and TouchyTouch.
 ## Settings
 
 Send these as control changes on channel 16, over USB or serial MIDI.
-Settings are not stored: they return to the defaults at power-up.
+Settings are lost at power-off unless you save them in a [preset](#presets).
 
 | CC | Setting | Values | Default |
 |----|---------|--------|---------|
@@ -34,11 +34,30 @@ Settings are not stored: they return to the defaults at power-up.
 | 30 | Pointer speed | 1 to 127 | 40 |
 | 31 | Pots move the mouse in mouse mode | 0 no, 1 yes | 1 |
 | 32 | Report all settings | send 1 | |
-| 33, 34 | Unlock for keyboard and mouse mode | see below | |
+| 33, 34 | Unlock for keyboard and mouse mode, and for saving a preset | see below | |
+| 35 | Save the settings in a preset | 1 to 8 (needs the unlock below) | |
+| 36 | Load a preset | 1 to 8 | |
+| 37 | Factory defaults | send 1 | |
 | 40 to 60 | Key for pad 1 to 21 | see below | |
 
 After CC 32 with value 1, the PicoTouch sends its settings over USB on channel 16 with the same
-CC numbers, and ends with CC 32 value 0.
+CC numbers, and ends with CC 32 value 0. It also sends this by itself after saving or loading a preset
+and after a factory default. The report includes CC 36 with the preset last loaded or saved (0 for
+none), and CC 38 and 39 with the presets that are filled: bits 0 to 3 are presets 1 to 4 in CC 38,
+and presets 5 to 8 in CC 39.
+
+## Presets
+
+The PicoTouch keeps 8 presets in its flash memory. A preset holds all settings except the mode, so
+loading one never turns on the keyboard or mouse. At power-up it loads the preset you last loaded or
+saved. Loading an empty preset does nothing.
+
+Factory default restores the original settings and MIDI mode, also for the next power-up. It does not
+erase the presets.
+
+Saving needs the same unlock as switching to keyboard or mouse mode: CC 33 value 80, CC 34 value 84,
+then CC 35, over USB. The PicoTouch pauses briefly while it writes to flash. After a load or a factory
+default it writes 2 seconds later, so wait a moment before unplugging it.
 
 ## Switching to keyboard or mouse mode
 

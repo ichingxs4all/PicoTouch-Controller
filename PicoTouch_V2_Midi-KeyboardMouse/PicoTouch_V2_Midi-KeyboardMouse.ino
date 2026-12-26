@@ -1,5 +1,6 @@
 #include <Adafruit_TinyUSB.h> // Set USB Stack to Adafruit TinyUSB in Tools menu
 #include <MIDI.h> // MIDI Library
+#include <EEPROM.h> // Keeps the presets in flash
 
 
 // Include the library
@@ -69,6 +70,7 @@ const u_int8_t controlChannel = 16; //The MIDI channel we are listing on for com
 
 const int settingsRequestCC = 32;  // Value 1 asks for all settings
 const int firstKeyCC = 40;         // CC 40 - 60 set the key for pads 1 - 21
+int currentPreset = 0;             // Preset last loaded or saved, 0 = none
 int nextSetting = -1;              // Next setting to report, -1 = not reporting
 
 bool debug = false;
@@ -105,14 +107,15 @@ const uint8_t MODE_KEYBOARD = 1;
 const uint8_t MODE_MOUSE = 2;
 uint8_t outputMode = MODE_MIDI;  // Always the mode at power-up
 
-// Only the control panel may switch to keyboard or mouse mode, so that stray
-// MIDI cannot start typing or clicking. Over USB it sends these two control
-// changes right before CC 28. Going back to MIDI mode needs no unlock.
+// Only the control panel may switch to keyboard or mouse mode (CC 28) or save a
+// preset (CC 35), so that stray MIDI cannot start typing or overwrite a preset.
+// Over USB it sends these two control changes right before the CC.
+// Going back to MIDI mode needs no unlock.
 const int unlockCC1 = 33;
 const int unlockValue1 = 80;
 const int unlockCC2 = 34;
 const int unlockValue2 = 84;
-bool modeUnlocked = false;
+bool unlocked = false;
 
 bool midiWithHid = false;  // CC 29: pads also send MIDI in keyboard and mouse mode
 uint8_t mouseSpeed = 40;   // CC 30: pointer speed, 1 - 127
@@ -154,6 +157,8 @@ void setup() {
   // This will also call usb_midi's begin()
   MIDI.begin(MIDI_CHANNEL_OMNI);
   usbMIDI.begin(MIDI_CHANNEL_OMNI);
+
+  setupPresets();  // After MIDI.begin(), which resets the thru setting
 
   // If the computer connected before all USB interfaces were added, reconnect
   if (TinyUSBDevice.mounted()) {
@@ -243,6 +248,7 @@ void loop() {
   }
   updateHid();
   sendSettings();
+  updatePresets();
   MIDI.read(); // read and discard any incoming MIDI messages
   usbMIDI.read();
   delay(5);
