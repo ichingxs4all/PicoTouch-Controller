@@ -5,9 +5,17 @@ A single web page that changes the PicoTouch settings over USB MIDI.
 1. Plug in the PicoTouch.
 2. Open `index.html` in Chrome or Edge. Safari does not support Web MIDI.
 3. Click **Connect** and allow MIDI access. If the PicoTouch is not selected for you, choose it from the list.
-4. Click **Send all settings** so the PicoTouch matches the panel. After that, each change is sent as you make it.
+4. The panel reads the settings from the PicoTouch. If they differ from the panel's, choose which to keep. After that, each change is sent as you make it.
 
-The firmware does not report its settings and goes back to its defaults when it loses power. The panel remembers your settings in the browser, so send them again after plugging the PicoTouch back in.
+The PicoTouch goes back to its defaults when it loses power. The panel remembers your settings in the browser, so you can send them again after plugging it back in.
+
+With the original firmware the panel cannot read the settings, and the keyboard and mouse modes do nothing. Click **Send all settings** instead.
+
+## Pad modes
+
+- **MIDI** plays notes, as before.
+- **Keyboard** types a key for each pad. Click a pad in the panel to change its key. Keys are positions on the keyboard, so the letter typed follows the computer's keyboard layout.
+- **Mouse** uses the pads to click, move and scroll, and optionally the knobs to move the pointer.
 
 ## Settings sent
 
@@ -28,5 +36,11 @@ All settings are control changes on MIDI channel 16, handled in `MIDI.ino`.
 | 25 | Touch pressure as control change | 0 off, 1 on | 1 |
 | 26 | Notes | 0 off, 1 on | 1 |
 | 27 | CC number for touch pressure | 0 off, 1 to 127 (also switches it on) | 14 |
+| 28 | Pad mode | 0 MIDI, 1 keyboard, 2 mouse | 0 |
+| 29 | Also send MIDI in keyboard and mouse modes | 0 off, 1 on | 0 |
+| 30 | Pointer speed | 1 to 127 | 40 |
+| 31 | Knobs move the pointer in mouse mode | 0 off, 1 on | 1 |
+| 32 | Settings request | 1 asks for all settings; the PicoTouch ends its answer with 0 | |
+| 40 to 60 | Key for pads 1 to 21 | USB HID usage code: 0 none, 4 to 115, or 120 to 127 for Ctrl, Shift, Alt and Win / Cmd (left, then right) | 1 to 9, 0, A to K |
 
-The firmware accepts a transpose of up to 106 in pentatonic too, but its note table ends at 33 plus the 21 pads, so the panel stops there.
+In pentatonic the panel stops at a transpose of 33, because above that the last pads run past the end of the firmware's note table.
