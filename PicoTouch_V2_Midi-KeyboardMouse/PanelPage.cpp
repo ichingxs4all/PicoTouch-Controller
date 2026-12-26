@@ -315,7 +315,7 @@ const PENTATONIC = [0,1,3,6,8,10,13,15,18,20,22,25,27,30,32,34,37,39,42,44,46,49
 // The factory defaults. The panel shows these until the PicoTouch reports its own settings.
 const DEFAULTS = {
   notes: true, scale: 1, transpose: 24, split: 127, channelA: 1, channelB: 2,
-  aftertouch: false, touchOn: true, touchCc: 14, thru: true, debug: false,
+  aftertouch: false, touchOn: false, touchCc: 14, thru: true, debug: false,
   knob0On: false, knob0Cc: 10, knob1On: false, knob1Cc: 11, knob2On: false, knob2Cc: 12,
   alsoMidi: false, pointerSpeed: 40, pointerPots: true,
 };
