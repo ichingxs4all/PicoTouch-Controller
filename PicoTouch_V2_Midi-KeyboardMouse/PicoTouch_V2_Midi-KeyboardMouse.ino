@@ -96,7 +96,7 @@ bool enablePot0 = false;
 bool enablePot1 = false;
 bool enablePot2 = false;
 
-bool aftEnable = true;
+bool aftEnable = false;
 bool cctEnable = true;
 bool noteEnable = true;
 

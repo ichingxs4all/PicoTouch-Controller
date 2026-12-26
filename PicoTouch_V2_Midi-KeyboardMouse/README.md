@@ -39,7 +39,7 @@ Settings are lost at power-off unless you save them in a [preset](#presets).
 | 19 | Recalibrate the pads | 1 to calibrate, 0 to re-arm (send 0 first after power-up) | |
 | 20 | Serial MIDI thru | 0 off, 1 on | 1 |
 | 21, 22, 23 | CC number sent by pot 1, 2, 3 | 0 off, 1 to 127 | 0 |
-| 24 | Aftertouch | 0 off, 1 on | 1 |
+| 24 | Aftertouch | 0 off, 1 on | 0 |
 | 25 | Touch CC | 0 off, 1 on | 1 |
 | 26 | Notes | 0 off, 1 on | 1 |
 | 27 | CC number for touch CC | 0 off, 1 to 127 | 14 |
