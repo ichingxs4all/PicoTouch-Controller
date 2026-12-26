@@ -3,7 +3,7 @@
 A single web page that changes the PicoTouch settings over USB MIDI.
 
 1. Plug in the PicoTouch.
-2. Open `index.html` in Chrome or Edge. Safari does not support Web MIDI.
+2. Open <https://ichingxs4all.github.io/PicoTouch-Controller/> in Chrome or Edge, or the `index.html` in this folder if you are offline. Safari does not support Web MIDI.
 3. Click **Connect** and allow MIDI access. If the PicoTouch is not selected for you, choose it from the list.
 4. The panel shows the settings that are on the PicoTouch. After that, each change is sent as you make it.
 
