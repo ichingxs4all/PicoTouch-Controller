@@ -9,7 +9,7 @@ A single web page that changes the PicoTouch settings over USB MIDI.
 
 The PicoTouch goes back to its defaults when it loses power. The panel remembers your settings in the browser, so you can send them again after plugging it back in.
 
-With the original firmware the panel cannot read the settings, and the keyboard and mouse modes do nothing. Click **Send all settings** instead.
+With the original firmware the panel cannot read the settings, the keyboard and mouse modes and the Plinky scales do nothing, and the split falls at a different note than shown. Click **Send all settings** instead.
 
 ## Pad modes
 
@@ -24,10 +24,10 @@ All settings are control changes on MIDI channel 16, handled in `MIDI.ino`.
 | CC | Setting | Values | Default |
 | --- | --- | --- | --- |
 | 13 | Debug messages | 0 off, 1 on | 0 |
-| 14 | Split point | 0 to 127 | 127 |
+| 14 | Split point: higher notes go to channel B | 0 to 126, 127 no split | 127 |
 | 15 | Channel B | 1 to 15 | 2 |
-| 16 | Scale | 0 chromatic, 1 pentatonic | 1 |
-| 17 | Transpose | 0 to 106, or 0 to 33 in pentatonic | 24 |
+| 16 | Scale | 0 chromatic, 1 pentatonic (black keys), 2 to 26 the Plinky scales listed in the sketch's README | 1 |
+| 17 | Transpose | 0 to 106, or 0 to 33 in scale 1 | 24 |
 | 18 | Channel A | 1 to 15 | 1 |
 | 19 | Recalibrate | 0, then 1 | |
 | 20 | MIDI thru (serial) | 0 off, 1 on | 1 |
@@ -43,4 +43,4 @@ All settings are control changes on MIDI channel 16, handled in `MIDI.ino`.
 | 32 | Settings request | 1 asks for all settings; the PicoTouch ends its answer with 0 | |
 | 40 to 60 | Key for pads 1 to 21 | USB HID usage code: 0 none, 4 to 115, or 120 to 127 for Ctrl, Shift, Alt and Win / Cmd (left, then right) | 1 to 9, 0, A to K |
 
-In pentatonic the panel stops at a transpose of 33, because above that the last pads run past the end of the firmware's note table.
+Transpose is the root note, played by pad 1. Scale 1 is the exception: there it counts steps of the scale, and the panel stops at 33 so that every pad has a note.
