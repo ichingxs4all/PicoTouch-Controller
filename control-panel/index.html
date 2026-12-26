@@ -229,11 +229,14 @@ const CC = {
   touchOn: 25, notes: 26, touchCc: 27, mode: 28, alsoMidi: 29, pointerSpeed: 30, pointerPots: 31,
   report: 32, firstKey: 40,
 };
+// The firmware ignores keyboard or mouse mode unless these come right before it, so nothing else can switch it by accident.
+const MODE_UNLOCK = [[33, 80], [34, 84]];
 const CC_NAMES = {
   13: "Debug", 14: "Split", 15: "Channel B", 16: "Scale", 17: "Transpose", 18: "Channel A",
   19: "Recalibrate", 20: "MIDI thru", 21: "Knob 1 CC", 22: "Knob 2 CC", 23: "Knob 3 CC",
   24: "Aftertouch", 25: "Touch CC", 26: "Notes", 27: "Touch CC number",
   28: "Pad mode", 29: "Also send MIDI", 30: "Pointer speed", 31: "Knobs move pointer", 32: "Settings request",
+  33: "Mode unlock", 34: "Mode unlock",
 };
 
 const PAD_COUNT = 21;
@@ -278,14 +281,14 @@ const DEFAULTS = {
   notes: true, scale: 1, transpose: 24, split: 127, channelA: 1, channelB: 2,
   aftertouch: true, touchOn: true, touchCc: 14, thru: true, debug: false,
   knob0On: false, knob0Cc: 10, knob1On: false, knob1Cc: 11, knob2On: false, knob2Cc: 12,
-  mode: 0, alsoMidi: false, pointerSpeed: 40, pointerPots: true,
+  alsoMidi: false, pointerSpeed: 40, pointerPots: true,
 };
 // Pads 1 to 21 type 1 to 9, 0, then A to K.
 for (let i = 0; i < PAD_COUNT; i++) DEFAULTS[`key${i}`] = i < 10 ? 30 + i : i - 6;
 const LIMITS = {
   scale: [0, SCALES.length - 1], transpose: [0, 106], split: [0, 127], channelA: [1, 15], channelB: [1, 15],
   touchCc: [1, 127], knob0Cc: [1, 127], knob1Cc: [1, 127], knob2Cc: [1, 127],
-  mode: [0, 2], pointerSpeed: [1, 127],
+  pointerSpeed: [1, 127],
 };
 
 const NOTE_NAMES = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
@@ -320,6 +323,7 @@ const KEYS = [
 const keyByUsage = new Map(KEYS.map((k) => [k.usage, k]));
 const keyByCode = new Map(KEYS.filter((k) => k.code).map((k) => [k.code, k]));
 
+const MODE_NAMES = ["MIDI", "keyboard", "mouse"];
 // What each pad does in mouse mode. Pads 16 to 21 do nothing.
 const MOUSE_PADS = ["Left click", "Right click", "Mid click", "Back", "Next", "Slow", "Fast",
   "Move ←", "Move ↓", "Move ↑", "Move →", "Scroll ↑", "Scroll ↓", "Scroll ←", "Scroll →", "", "", "", "", "", ""];
@@ -338,6 +342,9 @@ let queue = [], timer = null, calibrating = false;
 let report = null, reportTimer = null;     // values collected while the PicoTouch reports its settings
 let deviceSettings = null;                 // what it last reported, kept while the person chooses
 let reportOutdated = false;                // a setting was sent while the report was coming in
+// 0 MIDI, 1 keyboard, 2 mouse. This is not a saved setting: the PicoTouch starts in MIDI mode, and
+// only choosing a mode here may take it out of that. Connecting shows the mode it is in.
+let mode = 0, requestedMode = null;
 let selectedPad = 0, capturing = false;
 
 // ---------- Settings ----------
@@ -399,11 +406,21 @@ function change(key, value) {
   for (const k of changed) for (const m of messagesFor(k)) enqueue(...m);
 }
 
+function setMode(value) {
+  mode = value;
+  render();
+  if (!output) return;
+  if (mode !== 0) for (const m of MODE_UNLOCK) enqueue(...m);
+  enqueue(CC.mode, mode);
+  requestedMode = mode;
+  requestReport(mode === 0);   // the PicoTouch may refuse, so show the mode it is really in
+}
+
 function sendAll() {
   const keys = ["transpose", "scale", "split", "channelA", "channelB", "notes", "aftertouch",
                 "touchCc", "knob0Cc", "knob1Cc", "knob2Cc", "thru", "debug",
                 "alsoMidi", "pointerSpeed", "pointerPots",
-                ...Array.from({ length: PAD_COUNT }, (_, i) => `key${i}`), "mode"];
+                ...Array.from({ length: PAD_COUNT }, (_, i) => `key${i}`)];
   for (const key of keys) for (const m of messagesFor(key)) enqueue(...m);
   hideNotice();
   $("sendAll").classList.remove("primary");
@@ -421,6 +438,9 @@ function requestReport(afterSend = false) {
     reportTimer = setTimeout(() => {
       report = null;
       deviceSettings = null;
+      mode = 0;               // firmware that does not answer has no other mode
+      requestedMode = null;
+      render();
       renderConnection();
       // Right after sending everything there is nothing more to do about a missing answer.
       if (!afterSend) showNotice("The PicoTouch did not report its settings, so it may not match this panel. Its firmware may be the original version, which has no keyboard or mouse modes, has only the first two scales, and splits at a different note than shown here. Send all settings to make them match.");
@@ -435,9 +455,14 @@ function finishReport() {
   report = null;
   if (reportOutdated || queue.length) return requestReport();   // settings changed meanwhile, so ask again
   deviceSettings = settingsFrom(values);
+  mode = values.get(CC.mode) ?? 0;
+  const refused = requestedMode !== null && requestedMode !== mode;
+  requestedMode = null;
+  render();
   const same = Object.keys(DEFAULTS).every((key) => deviceSettings[key] === settings[key]);
   $("sendAll").classList.toggle("primary", !same);
-  if (same) hideNotice();
+  if (refused) showNotice(`The PicoTouch did not switch and is in ${MODE_NAMES[mode]} mode. Choose the mode again.`);
+  else if (same) hideNotice();
   else showNotice("The PicoTouch and this panel have different settings. Choose which to keep.", true);
   renderConnection();
 }
@@ -572,6 +597,10 @@ function usePort(port) {
     $("sendAll").classList.toggle("primary", !!port);
     clearTimeout(reportTimer);
     report = deviceSettings = null;
+    mode = 0;
+    requestedMode = null;
+    capturing = false;
+    render();
     hideNotice();
     if (port) requestReport();
   }
@@ -669,24 +698,24 @@ function render() {
   }
 
   $("pointerSpeedRange").value = s.pointerSpeed;
-  document.querySelector(`input[name=mode][value="${s.mode}"]`).checked = true;
+  document.querySelector(`input[name=mode][value="${mode}"]`).checked = true;
 
-  const notes = padNotes(), sendsNotes = s.notes && (s.mode === 0 || s.alsoMidi);
+  const notes = padNotes(), sendsNotes = s.notes && (mode === 0 || s.alsoMidi);
   pads.forEach((pad, i) => {
     const note = notes[i], b = isChannelB(note), key = keyByUsage.get(s[`key${i}`]);
-    const main = s.mode === 1 ? (key ? keyLabel(key, true) : "–") : s.mode === 2 ? MOUSE_PADS[i] : noteName(note);
-    const detail = s.mode === 0 ? (note === null ? "" : b ? "B" : "A") : sendsNotes ? noteName(note) : "";
+    const main = mode === 1 ? (key ? keyLabel(key, true) : "–") : mode === 2 ? MOUSE_PADS[i] : noteName(note);
+    const detail = mode === 0 ? (note === null ? "" : b ? "B" : "A") : sendsNotes ? noteName(note) : "";
     pad.classList.toggle("b", b && sendsNotes);
-    pad.classList.toggle("muted", s.mode === 0 ? !s.notes || note === null : s.mode === 1 ? !key : !main);
+    pad.classList.toggle("muted", mode === 0 ? !s.notes || note === null : mode === 1 ? !key : !main);
     pad.classList.remove("lit");
-    pad.disabled = s.mode !== 1;
-    if (s.mode === 1) pad.setAttribute("aria-pressed", i === selectedPad); else pad.removeAttribute("aria-pressed");
+    pad.disabled = mode !== 1;
+    if (mode === 1) pad.setAttribute("aria-pressed", i === selectedPad); else pad.removeAttribute("aria-pressed");
     pad.children[1].textContent = main;
     pad.children[1].classList.toggle("long", main.length > 3);
     pad.children[2].textContent = detail;
   });
 
-  $("keyEditor").hidden = s.mode !== 1;
+  $("keyEditor").hidden = mode !== 1;
   $("keyLabel").textContent = `Key for pad ${selectedPad + 1}`;
   $("keySelect").value = s[`key${selectedPad}`];
   $("keyCapture").textContent = capturing ? "Press the key now, or click to cancel" : "Press a key";
@@ -700,12 +729,12 @@ function render() {
   $("legend").hidden = !sendsNotes;
   $("legendA").textContent = s.channelA;
   $("legendB").textContent = s.channelB;
-  $("padNote").textContent =
-    s.mode === 1 ? "Click a pad to change its key. The pads type into whichever window is active."
-    : s.mode === 2 ? "The pads move the pointer and click on this computer. Hold Slow or Fast to change the pointer speed. Next goes forward a page."
+  $("padNote").textContent = (mode !== 0 && !output ? "Preview only. The PicoTouch stays in MIDI mode until you connect and choose a mode. " : "") + (
+    mode === 1 ? "Click a pad to change its key. The pads type into whichever window is active."
+    : mode === 2 ? "The pads move the pointer and click on this computer. Hold Slow or Fast to change the pointer speed. Next goes forward a page."
     : s.notes ? "Pads light up here when you touch them on a connected PicoTouch. C4 is note 60."
       + (playing < PAD_COUNT ? ` ${range(playing + 1, PAD_COUNT)}: too high for MIDI, so no note plays.` : "")
-    : "Notes are off, so the pads send only touch pressure.";
+    : "Notes are off, so the pads send only touch pressure.");
 }
 
 // Letters and symbols follow the computer's keyboard layout where the browser can tell us.
@@ -762,7 +791,7 @@ $("splitRange").addEventListener("input", (e) => change("split", Number(e.target
 $("pointerSpeedRange").addEventListener("input", (e) => change("pointerSpeed", Number(e.target.value)));
 document.querySelectorAll("input[name=mode]").forEach((el) => el.addEventListener("change", () => {
   capturing = false;
-  change("mode", Number(el.value));
+  setMode(Number(el.value));
 }));
 $("keySelect").addEventListener("change", (e) => change(`key${selectedPad}`, Number(e.target.value)));
 $("keyCapture").addEventListener("click", () => setCapturing(!capturing));
@@ -774,13 +803,13 @@ window.addEventListener("keydown", (e) => {
     if (!key || e.repeat) return;
     capturing = false;
     change(`key${selectedPad}`, key.usage);
-  } else if (key && settings.mode === 1) {
+  } else if (key && mode === 1) {
     pads.forEach((pad, i) => { if (settings[`key${i}`] === key.usage) pad.classList.add("lit"); });
   }
 }, true);
 window.addEventListener("keyup", (e) => {
   const key = keyByCode.get(e.code);
-  if (key && settings.mode === 1) pads.forEach((pad, i) => { if (settings[`key${i}`] === key.usage) pad.classList.remove("lit"); });
+  if (key && mode === 1) pads.forEach((pad, i) => { if (settings[`key${i}`] === key.usage) pad.classList.remove("lit"); });
 }, true);
 $("useDevice").addEventListener("click", useDeviceSettings);
 $("usePanel").addEventListener("click", sendAll);
@@ -790,7 +819,7 @@ $("recalibrate").addEventListener("click", recalibrate);
 $("defaults").addEventListener("click", () => {
   Object.assign(settings, DEFAULTS);
   store(STORAGE_KEY, JSON.stringify(settings));
-  render();
+  setMode(0);
   if (output) sendAll();
 });
 $("port").addEventListener("change", (e) => {
