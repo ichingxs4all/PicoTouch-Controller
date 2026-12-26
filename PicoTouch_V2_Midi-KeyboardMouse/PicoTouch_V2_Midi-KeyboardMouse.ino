@@ -77,7 +77,7 @@ u_int8_t channel,note;
 
 u_int8_t transpose = 24;
 
-int scale = 1 ; //Defaults to chromatic ( 0), 1 = pentatonic
+int scale = 1 ; //Defaults to pentatonic, 0 = chromatic, see Scales.ino for the others
 
 bool calibrated = 0;
 
@@ -249,19 +249,11 @@ bool potsSendMidi() {
   return !(outputMode == MODE_MOUSE && mousePots) || midiWithHid;
 }
 
-uint8_t padChannel(int pad) {
-  note = pad+transpose;
-  if (note > split-transpose) return midiChannelB;
-  return midiChannelA;
-}
-
 void padNoteOn(int pad) {
-  note = pad+transpose;
+  int midiNote = padNote(pad);
+  if (midiNote < 0) return;  // Outside the MIDI range
+  note = midiNote;
   channel = padChannel(pad);
-  if (scale == 1) {
-    if (note >= pentatonicCount) return;  // Past the end of the scale table
-    note = pentatonicTable[note];
-  }
   if(debug) {
     Serial.print("Note On ");
     Serial.print(note);

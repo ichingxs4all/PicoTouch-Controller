@@ -30,15 +30,8 @@ void handleControlChange(byte channel, byte number, byte value) {
         }
         break;
       
-      case 16:  //scale
-        if (value == 0) {
-          scale = 0;
-          if (debug) Serial.println("Scale Chromatic");
-        }
-        if (value == 1) {
-          scale = 1;
-          if (debug) Serial.println("Scale Pentatonic ");
-        }
+      case 16:  //scale, see Scales.ino
+        setScale(value);
         break;
 
       case 17:  //transpose
