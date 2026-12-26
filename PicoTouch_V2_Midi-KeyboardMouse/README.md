@@ -9,6 +9,20 @@ In the Arduino IDE, install the [arduino-pico](https://github.com/earlephilhower
 choose the board Raspberry Pi Pico, and set **Tools > USB Stack** to **Adafruit TinyUSB**.
 Libraries: MIDI Library, Control Surface and TouchyTouch.
 
+`PanelPage.cpp` is a copy of the control panel page, for the USB drive. After changing
+`control-panel/index.html`, run `python3 tools/embed_panel.py` before building.
+
+## USB drive
+
+The PicoTouch also shows up as a small read-only drive named PICOTOUCH, a few seconds after you plug it
+in. It holds the control panel: open `PicoTouch control panel.html` in Chrome or Edge. Safari can't use
+MIDI, so if that is your default browser, right-click the file and choose Open With.
+
+Eject the drive before you unplug the PicoTouch, or macOS says "Disk Not Ejected Properly". Nothing is
+damaged if you don't, because the drive can't be written to. You can eject it as soon as the page is
+open: the page, MIDI, keyboard and mouse keep working. The drive comes back when you plug the PicoTouch
+in again.
+
 ## Settings
 
 Send these as control changes on channel 16, over USB or serial MIDI.
@@ -25,10 +39,10 @@ Settings are lost at power-off unless you save them in a [preset](#presets).
 | 19 | Recalibrate the pads | 1 to calibrate, 0 to re-arm (send 0 first after power-up) | |
 | 20 | Serial MIDI thru | 0 off, 1 on | 1 |
 | 21, 22, 23 | CC number sent by pot 1, 2, 3 | 0 off, 1 to 127 | 0 |
-| 24 | Aftertouch | 0 off, 1 on | 1 |
-| 25 | Touch CC | 0 off, 1 on | 1 |
+| 24 | Aftertouch | 0 off, 1 on | 0 |
+| 25 | Touch CC: pressing harder sends a control change | 0 off, 1 on | 0 |
 | 26 | Notes | 0 off, 1 on | 1 |
-| 27 | CC number for touch CC | 0 off, 1 to 127 | 14 |
+| 27 | CC number for touch CC | 0 off, 1 to 127 (also switches it on) | 14, reported as 0 while off |
 | 28 | What the pads do | 0 MIDI, 1 keyboard, 2 mouse (1 and 2 need the unlock below) | 0 |
 | 29 | Pads also send MIDI in keyboard and mouse mode | 0 no, 1 yes | 0 |
 | 30 | Pointer speed | 1 to 127 | 40 |

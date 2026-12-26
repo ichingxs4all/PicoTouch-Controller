@@ -1,6 +1,7 @@
 #include <Adafruit_TinyUSB.h> // Set USB Stack to Adafruit TinyUSB in Tools menu
 #include <MIDI.h> // MIDI Library
 #include <EEPROM.h> // Keeps the presets in flash
+#include "PanelPage.h" // The control panel page, for the USB drive
 
 
 // Include the library
@@ -95,8 +96,8 @@ bool enablePot0 = false;
 bool enablePot1 = false;
 bool enablePot2 = false;
 
-bool aftEnable = true;
-bool cctEnable = true;
+bool aftEnable = false;
+bool cctEnable = false;
 bool noteEnable = true;
 
 int lastAftertouch;
@@ -160,6 +161,8 @@ void setup() {
 
   setupPresets();  // After MIDI.begin(), which resets the thru setting
 
+  setupDrive();
+
   // If the computer connected before all USB interfaces were added, reconnect
   if (TinyUSBDevice.mounted()) {
     TinyUSBDevice.detach();
@@ -176,6 +179,7 @@ void setup() {
   delay(2000);
   doCalibrate();
   calibrated = 1;
+  showDrive();
   
 }
 
