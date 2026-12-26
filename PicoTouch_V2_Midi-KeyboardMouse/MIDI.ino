@@ -12,17 +12,17 @@ void handleNoteOff(byte channel, byte pitch, byte velocity) {
 }
 
 // Control changes from USB. Watches for the unlock sequence of the control panel:
-// both unlock messages in order, directly followed by CC 28.
+// both unlock messages in order, directly followed by the CC to unlock.
 void handleUsbControlChange(byte channel, byte number, byte value) {
   static int unlockStep = 0;  // 1 = first unlock message seen, 2 = both seen
   if (channel == controlChannel) {
-    modeUnlocked = (unlockStep == 2 && number == 28);
+    unlocked = (unlockStep == 2);
     if (number == unlockCC1 && value == unlockValue1) unlockStep = 1;
     else if (unlockStep == 1 && number == unlockCC2 && value == unlockValue2) unlockStep = 2;
     else unlockStep = 0;
   }
   handleControlChange(channel, number, value);
-  modeUnlocked = false;  // Only for this message, never for the serial MIDI input
+  unlocked = false;  // Only for this message, never for the serial MIDI input
 }
 
 void handleControlChange(byte channel, byte number, byte value) {
@@ -193,7 +193,7 @@ void handleControlChange(byte channel, byte number, byte value) {
         break;
 
       case 28:  //Pads: 0 = MIDI, 1 = keyboard, 2 = mouse
-        if (value == MODE_MIDI || (value <= MODE_MOUSE && modeUnlocked)) {
+        if (value == MODE_MIDI || (value <= MODE_MOUSE && unlocked)) {
           setOutputMode(value);
           if (debug) {
             Serial.print("Mode = ");
@@ -222,6 +222,23 @@ void handleControlChange(byte channel, byte number, byte value) {
 
       case settingsRequestCC:  //Report all settings over USB
         if (value == 1) nextSetting = 0;
+        break;
+
+      case 35:  //Save preset 1 - 8, only from the control panel
+        if (unlocked) savePreset(value);
+        nextSetting = 0;  // Report the settings, also after a refusal
+        break;
+
+      case 36:  //Load preset 1 - 8
+        loadPreset(value);
+        nextSetting = 0;
+        break;
+
+      case 37:  //Factory defaults
+        if (value == 1) {
+          restoreFactoryDefaults();
+          nextSetting = 0;
+        }
         break;
 
       default:
@@ -262,6 +279,9 @@ int settingValue(int number) {
     case 29: return midiWithHid;
     case 30: return mouseSpeed;
     case 31: return mousePots;
+    case 36: return currentPreset;
+    case 38: return filledPresets() & 0x0F;  // Presets 1 - 4 that are filled
+    case 39: return filledPresets() >> 4;      // Presets 5 - 8 that are filled
   }
   if (number >= firstKeyCC && number < firstKeyCC + touch_count) {
     return keyToMidiValue(touch_key[number - firstKeyCC]);
@@ -269,7 +289,7 @@ int settingValue(int number) {
   return -1;
 }
 
-// After a request, send the settings a few at a time so the USB buffer never
+// After a request or a preset command, send the settings a few at a time so the USB buffer never
 // fills up. The request CC with value 0 marks the end.
 void sendSettings() {
   if (nextSetting < 0) return;
