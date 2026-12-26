@@ -97,7 +97,7 @@ bool enablePot1 = false;
 bool enablePot2 = false;
 
 bool aftEnable = false;
-bool cctEnable = true;
+bool cctEnable = false;
 bool noteEnable = true;
 
 int lastAftertouch;

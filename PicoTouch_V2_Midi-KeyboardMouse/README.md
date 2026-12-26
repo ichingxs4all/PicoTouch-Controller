@@ -40,9 +40,9 @@ Settings are lost at power-off unless you save them in a [preset](#presets).
 | 20 | Serial MIDI thru | 0 off, 1 on | 1 |
 | 21, 22, 23 | CC number sent by pot 1, 2, 3 | 0 off, 1 to 127 | 0 |
 | 24 | Aftertouch | 0 off, 1 on | 0 |
-| 25 | Touch CC | 0 off, 1 on | 1 |
+| 25 | Touch CC: pressing harder sends a control change | 0 off, 1 on | 0 |
 | 26 | Notes | 0 off, 1 on | 1 |
-| 27 | CC number for touch CC | 0 off, 1 to 127 | 14 |
+| 27 | CC number for touch CC | 0 off, 1 to 127 (also switches it on) | 14, reported as 0 while off |
 | 28 | What the pads do | 0 MIDI, 1 keyboard, 2 mouse (1 and 2 need the unlock below) | 0 |
 | 29 | Pads also send MIDI in keyboard and mouse mode | 0 no, 1 yes | 0 |
 | 30 | Pointer speed | 1 to 127 | 40 |
