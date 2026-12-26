@@ -194,7 +194,7 @@
       <h2 id="gComputer">Keyboard and mouse</h2>
       <div class="row">
         <div class="line"><label for="alsoMidi">Also send MIDI</label><input type="checkbox" role="switch" class="switch" id="alsoMidi"></div>
-        <p class="hint">Pads keep playing MIDI in keyboard and mouse modes.</p>
+        <p class="hint">Pads and knobs keep sending MIDI in keyboard and mouse modes.</p>
       </div>
       <div class="row">
         <div class="line"><label for="pointerSpeed">Pointer speed</label><input type="number" id="pointerSpeed" min="1" max="127"></div>
@@ -294,7 +294,7 @@ const MOUSE_PADS = ["Left click", "Right click", "Mid click", "Back", "Next", "S
 
 const SEND_GAP_MS = 30;          // the firmware pauses 10 ms for every message it handles
 const CALIBRATION_MS = 1500;     // it stops reading MIDI for about a second while calibrating
-const REPORT_TIMEOUT_MS = 4000;  // the original firmware never answers a settings request
+const REPORT_TIMEOUT_MS = 8000;  // the firmware needs over 3 seconds after power-up before it answers; the original one never does
 const STORAGE_KEY = "picotouch-settings";
 const PORT_KEY = "picotouch-port";
 
