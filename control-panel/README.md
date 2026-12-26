@@ -42,7 +42,7 @@ All settings are control changes on MIDI channel 16, handled in `MIDI.ino`.
 | 19 | Recalibrate | 0, then 1 | |
 | 20 | MIDI thru (serial) | 0 off, 1 on | 1 |
 | 21, 22, 23 | CC number for knobs 1, 2, 3 | 0 off, 1 to 127 | 0 |
-| 24 | Aftertouch | 0 off, 1 on | 1 |
+| 24 | Aftertouch | 0 off, 1 on | 0 |
 | 25 | Touch pressure as control change | 0 off, 1 on | 1 |
 | 26 | Notes | 0 off, 1 on | 1 |
 | 27 | CC number for touch pressure | 0 off, 1 to 127 (also switches it on) | 14 |
