@@ -36,9 +36,18 @@ FilteredAnalog<12,      // Output precision in bits
 const int touch_pins[] = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 };
 int touch_velocity[] = { 100,100,100,100,100,100,100,100,100,100,100,100,100,100, 100,100,100,100,100,100,100};
 int touch_threshold[]={ 1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000, 1000,1000,1000,1000,1000,1000,1000};
-char touch_key[]={"1","2","3","4","5","6","7","8","9","0","A","B,"C","D","E","F","G","H","I","j","K","L","M"};
+
+// Key sent by each pad in keyboard mode, as a USB HID key code (0 = no key).
+// These are key positions, so the letter you get follows the computer's keyboard layout.
+uint8_t touch_key[] = {
+  HID_KEY_1, HID_KEY_2, HID_KEY_3, HID_KEY_4, HID_KEY_5, HID_KEY_6, HID_KEY_7,
+  HID_KEY_8, HID_KEY_9, HID_KEY_0, HID_KEY_A, HID_KEY_B, HID_KEY_C, HID_KEY_D,
+  HID_KEY_E, HID_KEY_F, HID_KEY_G, HID_KEY_H, HID_KEY_I, HID_KEY_J, HID_KEY_K
+};
 
 const int touch_count = sizeof(touch_pins) / sizeof(int);
+
+static_assert(sizeof(touch_key) == touch_count, "touch_key needs one entry per pad");
 
 TouchyTouch touches[touch_count];
 
@@ -50,12 +59,17 @@ Adafruit_USBD_MIDI usb_midi;
 MIDI_CREATE_INSTANCE(Adafruit_USBD_MIDI, usb_midi, usbMIDI);
 MIDI_CREATE_INSTANCE(HardwareSerial, Serial1, MIDI);
 
-const uint16_t pentatonicTable[54] = { 0,1,3,6,8,10,13,15,18,20,22,25,27,30,32,34,37,39,42,44,46,49,51,54,56,58,61,63,66,68,70,73,75,78,80,82,85,87,90,92,94,97,99,102,104,106,109,111,114,116,118,121,123,126 };
+const int pentatonicCount = 54;
+const uint16_t pentatonicTable[pentatonicCount] = { 0,1,3,6,8,10,13,15,18,20,22,25,27,30,32,34,37,39,42,44,46,49,51,54,56,58,61,63,66,68,70,73,75,78,80,82,85,87,90,92,94,97,99,102,104,106,109,111,114,116,118,121,123,126 };
 
 u_int8_t midiChannelA = 1;  //The channel we send MIDI messages to
 u_int8_t midiChannelB = 2;  //The channel we send MIDI messages to
 
 const u_int8_t controlChannel = 16; //The MIDI channel we are listing on for commands
+
+const int settingsRequestCC = 32;  // Value 1 asks for all settings
+const int firstKeyCC = 40;         // CC 40 - 60 set the key for pads 1 - 21
+int nextSetting = -1;              // Next setting to report, -1 = not reporting
 
 bool debug = false;
 
@@ -85,9 +99,26 @@ bool noteEnable = true;
 
 int lastAftertouch;
 
-bool keybEnable;
+// What the pads do (CC 28)
+const uint8_t MODE_MIDI = 0;
+const uint8_t MODE_KEYBOARD = 1;
+const uint8_t MODE_MOUSE = 2;
+uint8_t outputMode = MODE_MIDI;
+
+bool midiWithHid = false;  // CC 29: pads also send MIDI in keyboard and mouse mode
+uint8_t mouseSpeed = 40;   // CC 30: pointer speed, 1 - 127
+bool mousePots = true;     // CC 31: pots move the pointer and scroll in mouse mode
+
+// The note each pad is sounding (-1 = none), so that the matching note off is
+// sent even if transpose, scale or mode changes while the pad is held
+int heldNote[touch_count];
+uint8_t heldChannel[touch_count];
+
+bool padDown[touch_count];  // Pads held in keyboard or mouse mode
 
 void setup() {
+
+  setupHid();  // First, so the computer sees the keyboard and mouse when it connects
 
    // Select the correct ADC resolution
   FilteredAnalog<>::setupADC();
@@ -95,8 +126,6 @@ void setup() {
   analog1.resetToCurrentValue();
   analog2.resetToCurrentValue();
 
-  if(keyEnable)Keyboard.begin();
- 
   if(debug){
   Serial.begin(115200);
   Serial.println("PicoTouch");
@@ -117,10 +146,18 @@ void setup() {
   MIDI.begin(MIDI_CHANNEL_OMNI);
   usbMIDI.begin(MIDI_CHANNEL_OMNI);
 
+  // If the computer connected before all USB interfaces were added, reconnect
+  if (TinyUSBDevice.mounted()) {
+    TinyUSBDevice.detach();
+    delay(10);
+    TinyUSBDevice.attach();
+  }
+
   pinMode(LED_BUILTIN, OUTPUT);
 
   for (int i = 0; i < touch_count; i++) {
     touches[i].begin( touch_pins[i] );
+    heldNote[i] = -1;
   }
   delay(2000);
   doCalibrate();
@@ -130,7 +167,9 @@ void setup() {
 
 void loop() {
   if(BOOTSEL) doCalibrate();
-  if(analog0.update() && enablePot0){
+  bool pot0Moved = analog0.update();
+  if(pot0Moved) potToMouse(0, analog0.getValue());
+  if(pot0Moved && enablePot0 && potsSendMidi()){
     if(debug){
       Serial.print("Pot 0 value = ");
       Serial.println(map(analog0.getValue(),0, 4095,0,127));
@@ -138,7 +177,9 @@ void loop() {
     MIDI.sendControlChange(controlNo1, map(analog0.getValue(),0, 4095,0,127), midiChannelA);
     usbMIDI.sendControlChange(controlNo1, map(analog0.getValue(),0, 4095,0,127), midiChannelA);
   }
-  if(analog1.update() && enablePot1){
+  bool pot1Moved = analog1.update();
+  if(pot1Moved) potToMouse(1, analog1.getValue());
+  if(pot1Moved && enablePot1 && potsSendMidi()){
     if(debug){
       Serial.print("Pot 1 value = ");
       Serial.println(map(analog1.getValue(),0, 4095,0,127));
@@ -146,7 +187,9 @@ void loop() {
     MIDI.sendControlChange(controlNo2, map(analog1.getValue(),0, 4095,0,127), midiChannelA);
     usbMIDI.sendControlChange(controlNo2, map(analog1.getValue(),0, 4095,0,127), midiChannelA);
   }
-  if(analog2.update() && enablePot2){
+  bool pot2Moved = analog2.update();
+  if(pot2Moved) potToMouse(2, analog2.getValue());
+  if(pot2Moved && enablePot2 && potsSendMidi()){
     if(debug){
       Serial.print("Pot 2 value = ");
       Serial.println(map(analog2.getValue(),0, 4095,0,127));
@@ -157,107 +200,91 @@ void loop() {
 
   for ( int i = 0; i < touch_count; i++) {
     touches[i].update();
-    if(touches[i].touched()){
+    if(touches[i].touched() && padsSendMidi()){
       int touchval = touches[i].raw_value / 75;
       if (touchval > 127) touchval = 127;
       if (touchval!=lastAftertouch){
+        channel = padChannel(i);
         if(aftEnable){
-          note = i+transpose;
-          channel = midiChannelA;
-      if (note > split-transpose) channel = midiChannelB;
-      MIDI.sendAfterTouch(touchval,channel);
-      usbMIDI.sendAfterTouch(touchval,channel);
+          MIDI.sendAfterTouch(touchval,channel);
+          usbMIDI.sendAfterTouch(touchval,channel);
         }
         if(cctEnable){
-      MIDI.sendControlChange(cctNo, touchval, channel);
-      usbMIDI.sendControlChange(cctNo, touchval, channel);
+          MIDI.sendControlChange(cctNo, touchval, channel);
+          usbMIDI.sendControlChange(cctNo, touchval, channel);
         }
-      lastAftertouch = touchval;
-      delay(10);
+        lastAftertouch = touchval;
+        delay(10);
       }
     }
+
     if ( touches[i].pressed() ) {
-      touch_velocity[i]= touches[i].raw_value - touches[i].threshold;
-      
-      //if(debug){
-      //Serial.print("Pin pressed ");
-      //Serial.println( touches[i].pin );     
-      //}
-      
-      note = i+transpose;
-      channel = midiChannelA;
-     
-
-      if (note > split-transpose) {
-        channel = midiChannelB;
-        if(debug) {
-          Serial.print("Split to channel ");
-          Serial.println(channel);
-        }
-      }
-
-      if(scale == 0 && noteEnable){
-         if(debug) {
-        Serial.print("Note On ");
-        Serial.print(note);
-        Serial.print(" on channel ");
-        Serial.println(channel);
-      }
-      MIDI.sendNoteOn(note, touch_velocity[i], channel);
-      usbMIDI.sendNoteOn(note, touch_velocity[i], channel);
-
-      if(keybEnable)Keyboard.write(touch_key[i]);
-      }
-      if(scale == 1 && noteEnable) {
-        if(debug) {
-        Serial.print("Note On ");
-        Serial.print(pentatonicTable[note]);
-        Serial.print(" on channel ");
-        Serial.println(channel);
-        }
-      MIDI.sendNoteOn(pentatonicTable[note], touch_velocity[i], channel);
-      usbMIDI.sendNoteOn(pentatonicTable[note], touch_velocity[i], channel);
-      }
+      touch_velocity[i]= constrain(touches[i].raw_value - touches[i].threshold, 1, 127);
+      if(outputMode != MODE_MIDI) padDown[i] = true;
+      if(noteEnable && padsSendMidi()) padNoteOn(i);
       digitalWrite(LED_BUILTIN, HIGH);
     }
 
     if ( touches[i].released() ) {
-      //if(debug){
-      //Serial.print("Pin release ");
-      //Serial.println( touches[i].pin );
-      //}
-
-      note = i+transpose;
-      channel = midiChannelA;
-      if (note > split-transpose) channel = midiChannelB;
-
-      if(scale == 0 && noteEnable){
-         if(debug) {
-        Serial.print("Note Off ");
-        Serial.print(note);
-        Serial.print(" on channel ");
-        Serial.println(channel);
-      }
-      MIDI.sendNoteOff(note, 0, channel);
-      usbMIDI.sendNoteOff(note, 0, channel);
-      }
-      if(scale == 1 && noteEnable){
-        if(debug) {
-        Serial.print("Note Off ");
-        Serial.print(pentatonicTable[note]);
-        Serial.print(" on channel ");
-        Serial.println(channel);
-        }
-      MIDI.sendNoteOff(pentatonicTable[note], 0, channel);
-      usbMIDI.sendNoteOff(pentatonicTable[note], 0, channel);
-      }
+      padDown[i] = false;
+      padNoteOff(i);
       digitalWrite(LED_BUILTIN, LOW);
     }
 
   }
+  updateHid();
+  sendSettings();
   MIDI.read(); // read and discard any incoming MIDI messages
   usbMIDI.read();
   delay(5);
+}
+
+// Pads send MIDI in MIDI mode, and in the other modes only when CC 29 is on
+bool padsSendMidi() {
+  return outputMode == MODE_MIDI || midiWithHid;
+}
+
+// Pots send MIDI unless they are moving the mouse pointer
+bool potsSendMidi() {
+  return !(outputMode == MODE_MOUSE && mousePots) || midiWithHid;
+}
+
+uint8_t padChannel(int pad) {
+  note = pad+transpose;
+  if (note > split-transpose) return midiChannelB;
+  return midiChannelA;
+}
+
+void padNoteOn(int pad) {
+  note = pad+transpose;
+  channel = padChannel(pad);
+  if (scale == 1) {
+    if (note >= pentatonicCount) return;  // Past the end of the scale table
+    note = pentatonicTable[note];
+  }
+  if(debug) {
+    Serial.print("Note On ");
+    Serial.print(note);
+    Serial.print(" on channel ");
+    Serial.println(channel);
+  }
+  MIDI.sendNoteOn(note, touch_velocity[pad], channel);
+  usbMIDI.sendNoteOn(note, touch_velocity[pad], channel);
+  heldNote[pad] = note;
+  heldChannel[pad] = channel;
+}
+
+void padNoteOff(int pad) {
+  if (heldNote[pad] < 0) return;
+  if(debug) {
+    Serial.print("Note Off ");
+    Serial.print(heldNote[pad]);
+    Serial.print(" on channel ");
+    Serial.println(heldChannel[pad]);
+  }
+  MIDI.sendNoteOff(heldNote[pad], 0, heldChannel[pad]);
+  usbMIDI.sendNoteOff(heldNote[pad], 0, heldChannel[pad]);
+  heldNote[pad] = -1;
 }
 
 void doCalibrate(){
