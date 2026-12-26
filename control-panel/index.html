@@ -58,13 +58,6 @@
   .pad.lit { background: var(--lit); color: var(--pad-ink); }
   .pad strong { font-size: 15px; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
   .pad strong.long { font: 600 11px/1.25 system-ui, sans-serif; }
-  .modes { border: 0; margin: 0; padding: 0; display: flex; }
-  .modes label { position: relative; padding: 7px 16px; border: 1px solid var(--board-muted); margin-left: -1px; cursor: pointer; }
-  .modes label:first-of-type { border-radius: 6px 0 0 6px; margin-left: 0; }
-  .modes label:last-of-type { border-radius: 0 6px 6px 0; }
-  .modes input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .modes label:has(:checked) { background: var(--board-ink); color: #123c2b; font-weight: 600; }
-  .modes label:has(:focus-visible) { outline: 3px solid var(--lit); outline-offset: 2px; z-index: 1; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .key-editor { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
   .key-editor select, .key-editor button { background: transparent; border-color: var(--board-muted); }
@@ -98,8 +91,16 @@
   .slots label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
   .slots input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
   .slots:disabled label { opacity: .5; }
-  .modes:disabled { opacity: .6; }
-  .slots:disabled input, .modes:disabled input { cursor: not-allowed; }
+  .slots:disabled input { cursor: not-allowed; }
+  .computer { padding: 14px 18px; margin-bottom: 16px; }
+  .modes, .mode-options { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+  .modes { margin: 10px 0; }
+  .mode { display: flex; gap: 12px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer; }
+  .mode:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mode strong { display: block; }
+  .mode .hint { display: block; margin: 0; }
+  .mode-options { margin-top: 12px; border-top: 1px solid var(--line); gap: 0 24px; }
+  .mode-options .row { border-top: 0; }
   .preset-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .presets .hint { flex: 1 0 100%; margin: 0; }
   #factory { margin-left: auto; }
@@ -136,13 +137,35 @@
     <p class="hint" id="presetHint" role="status"></p>
   </section>
 
+  <section class="group computer" aria-labelledby="gComputer">
+    <h2 id="gComputer">Keyboard and mouse</h2>
+    <fieldset class="modes" id="modes">
+      <legend class="visually-hidden">What the pads do</legend>
+      <label class="mode"><span><strong>Keyboard</strong><span class="hint">Pads type keys on this computer.</span></span>
+        <input type="checkbox" role="switch" class="switch" id="keyboardOn"></label>
+      <label class="mode"><span><strong>Mouse</strong><span class="hint">Pads and knobs move the pointer, click and scroll.</span></span>
+        <input type="checkbox" role="switch" class="switch" id="mouseOn"></label>
+    </fieldset>
+    <p class="hint" id="modeHint" role="status"></p>
+    <fieldset class="mode-options" id="modeOptions" hidden>
+      <legend class="visually-hidden">Options</legend>
+      <div class="row">
+        <div class="line"><label for="alsoMidi">Keep sending MIDI too</label><input type="checkbox" role="switch" class="switch" id="alsoMidi"></div>
+      </div>
+      <div class="row mouse-only">
+        <div class="line"><label for="pointerPots">Knobs move the pointer</label><input type="checkbox" role="switch" class="switch" id="pointerPots"></div>
+        <p class="hint">Knobs 1 to 3 control left and right, up and down, and scroll.</p>
+      </div>
+      <div class="row mouse-only">
+        <div class="line"><label for="pointerSpeed">Pointer speed</label><input type="number" id="pointerSpeed" min="1" max="127"></div>
+        <input type="range" id="pointerSpeedRange" min="1" max="127" aria-label="Pointer speed">
+      </div>
+    </fieldset>
+  </section>
+
   <section class="board" aria-labelledby="padsTitle">
     <div class="board-top">
-      <h2 id="padsTitle">Touch pads</h2>
-      <fieldset class="modes" id="modes">
-        <legend class="visually-hidden">What the pads do</legend>
-        <label><input type="radio" name="mode" value="0">MIDI</label><label><input type="radio" name="mode" value="1">Keyboard</label><label><input type="radio" name="mode" value="2">Mouse</label>
-      </fieldset>
+      <h2 id="padsTitle"></h2>
       <div class="legend" id="legend">
         <span><span class="swatch"></span>A: channel <span id="legendA"></span></span>
         <span><span class="swatch b"></span>B: channel <span id="legendB"></span></span>
@@ -214,22 +237,6 @@
       </div>
     </section>
 
-    <section class="group" aria-labelledby="gComputer">
-      <h2 id="gComputer">Keyboard and mouse</h2>
-      <div class="row">
-        <div class="line"><label for="alsoMidi">Also send MIDI</label><input type="checkbox" role="switch" class="switch" id="alsoMidi"></div>
-        <p class="hint">Pads and knobs keep sending MIDI in keyboard and mouse modes.</p>
-      </div>
-      <div class="row">
-        <div class="line"><label for="pointerSpeed">Pointer speed</label><input type="number" id="pointerSpeed" min="1" max="127"></div>
-        <input type="range" id="pointerSpeedRange" min="1" max="127" aria-label="Pointer speed">
-      </div>
-      <div class="row">
-        <div class="line"><label for="pointerPots">Knobs move the pointer</label><input type="checkbox" role="switch" class="switch" id="pointerPots"></div>
-        <p class="hint">In mouse mode, knobs 1 to 3 control left and right, up and down, and scroll.</p>
-      </div>
-    </section>
-
     <section class="group wide" aria-labelledby="gActivity">
       <h2 id="gActivity">Activity</h2>
       <ul class="activity" id="activity"><li>Nothing sent or received yet.</li></ul>
@@ -257,7 +264,7 @@ const CC_NAMES = {
   13: "Debug", 14: "Split", 15: "Channel B", 16: "Scale", 17: "Transpose", 18: "Channel A",
   19: "Recalibrate", 20: "MIDI thru", 21: "Knob 1 CC", 22: "Knob 2 CC", 23: "Knob 3 CC",
   24: "Aftertouch", 25: "Touch CC", 26: "Notes", 27: "Touch CC number",
-  28: "Pad mode", 29: "Also send MIDI", 30: "Pointer speed", 31: "Knobs move pointer", 32: "Settings request",
+  28: "Pad mode", 29: "Keep sending MIDI", 30: "Pointer speed", 31: "Knobs move pointer", 32: "Settings request",
   33: "Unlock", 34: "Unlock",
   35: "Save preset", 36: "Load preset", 37: "Factory default",
 };
@@ -303,7 +310,7 @@ const PENTATONIC = [0,1,3,6,8,10,13,15,18,20,22,25,27,30,32,34,37,39,42,44,46,49
 // The factory defaults. The panel shows these until the PicoTouch reports its own settings.
 const DEFAULTS = {
   notes: true, scale: 1, transpose: 24, split: 127, channelA: 1, channelB: 2,
-  aftertouch: true, touchOn: true, touchCc: 14, thru: true, debug: false,
+  aftertouch: false, touchOn: false, touchCc: 14, thru: true, debug: false,
   knob0On: false, knob0Cc: 10, knob1On: false, knob1Cc: 11, knob2On: false, knob2Cc: 12,
   alsoMidi: false, pointerSpeed: 40, pointerPots: true,
 };
@@ -420,12 +427,13 @@ function change(key, value) {
   if (output) for (const k of changed) for (const [cc, value] of messagesFor(k)) enqueue(cc, [[cc, value]]);
 }
 
+// The PicoTouch has one mode at a time, so switching one on switches the other off.
 function setMode(value) {
-  mode = value;
+  mode = requestedMode = value;
+  confirmSave = false;
   render();
   if (!output) return;
   enqueue("mode", [...(mode === 0 ? [] : UNLOCK), [CC.mode, mode]]);
-  requestedMode = mode;
   requestReport();             // the PicoTouch may refuse, so show the mode it is really in
 }
 
@@ -533,7 +541,7 @@ function finishReport() {
   const modeRefused = requestedMode !== null && requestedMode !== mode;
   requestedMode = null;
   const problem = checkPresetAction()
-    || (modeRefused ? `The PicoTouch did not switch and is in ${MODE_NAMES[mode]} mode. Choose the mode again.` : null);
+    || (modeRefused ? `The PicoTouch did not switch and is in ${MODE_NAMES[mode]} mode. Try the switch again.` : null);
   if (problem) showNotice(problem); else hideNotice();
   ready = true;
   render();
@@ -679,7 +687,7 @@ function renderConnection() {
   $("port").hidden = !midi;
   $("connect").hidden = !!midi;
   $("recalibrate").disabled = calibrating;
-  $("controls").disabled = $("modes").disabled = !output || !ready;
+  $("controls").disabled = $("modes").disabled = $("modeOptions").disabled = !output || !ready;
   renderPresets();
 }
 
@@ -765,7 +773,16 @@ function render() {
   }
 
   $("pointerSpeedRange").value = s.pointerSpeed;
-  document.querySelector(`input[name=mode][value="${mode}"]`).checked = true;
+  $("keyboardOn").checked = mode === 1;
+  $("mouseOn").checked = mode === 2;
+  $("modeOptions").hidden = mode === 0;
+  document.querySelectorAll(".mouse-only").forEach((el) => { el.hidden = mode !== 2; });
+  $("modeHint").textContent = !output ? "Connect the PicoTouch to switch these on."
+    : !ready ? ""
+    : requestedMode !== null ? "Switching…"
+    : mode === 0 ? "Both are off, so the pads play MIDI."
+    : `${mode === 1 ? "Keyboard" : "Mouse"} is on. ` + (s.alsoMidi ? "The pads also send MIDI." : "The pads don't send MIDI until you switch it off.");
+  $("padsTitle").textContent = `Touch pads: ${MODE_NAMES[mode]}`;
 
   const notes = padNotes(), sendsNotes = s.notes && (mode === 0 || s.alsoMidi);
   pads.forEach((pad, i) => {
@@ -864,9 +881,9 @@ for (const key of Object.keys(DEFAULTS)) {
 $("transposeRange").addEventListener("input", (e) => change("transpose", Number(e.target.value)));
 $("splitRange").addEventListener("input", (e) => change("split", Number(e.target.value)));
 $("pointerSpeedRange").addEventListener("input", (e) => change("pointerSpeed", Number(e.target.value)));
-document.querySelectorAll("input[name=mode]").forEach((el) => el.addEventListener("change", () => {
+[["keyboardOn", 1], ["mouseOn", 2]].forEach(([id, value]) => $(id).addEventListener("change", (e) => {
   capturing = false;
-  setMode(Number(el.value));
+  setMode(e.target.checked ? value : 0);
 }));
 $("keySelect").addEventListener("change", (e) => change(`key${selectedPad}`, Number(e.target.value)));
 $("keyCapture").addEventListener("click", () => setCapturing(!capturing));

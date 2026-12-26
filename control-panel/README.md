@@ -21,7 +21,7 @@ Firmware without presets still takes the other settings. The original firmware a
 
 ## Pad modes
 
-The PicoTouch always starts in MIDI mode. It changes to keyboard or mouse only when you choose that in the panel: presets do not include the mode, so loading one never turns those modes on.
+The PicoTouch always starts in MIDI mode. It changes only when you switch on **Keyboard** or **Mouse** in the panel. One can be on at a time, and with both off the pads play MIDI. The switches show the mode the PicoTouch is in: presets do not include the mode, so loading one never turns those modes on.
 
 - **MIDI** plays notes, as before.
 - **Keyboard** types a key for each pad. Click a pad in the panel to change its key. Keys are positions on the keyboard, so the letter typed follows the computer's keyboard layout.
@@ -42,8 +42,8 @@ All settings are control changes on MIDI channel 16, handled in `MIDI.ino`.
 | 19 | Recalibrate | 0, then 1 | |
 | 20 | MIDI thru (serial) | 0 off, 1 on | 1 |
 | 21, 22, 23 | CC number for knobs 1, 2, 3 | 0 off, 1 to 127 | 0 |
-| 24 | Aftertouch | 0 off, 1 on | 1 |
-| 25 | Touch pressure as control change | 0 off, 1 on | 1 |
+| 24 | Aftertouch | 0 off, 1 on | 0 |
+| 25 | Touch pressure as control change | 0 off, 1 on | 0 |
 | 26 | Notes | 0 off, 1 on | 1 |
 | 27 | CC number for touch pressure | 0 off, 1 to 127 (also switches it on) | 14 |
 | 28 | Pad mode | 0 MIDI, 1 keyboard, 2 mouse. 1 and 2 need the unlock right before them | 0 |
