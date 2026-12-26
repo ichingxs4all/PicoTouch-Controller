@@ -103,7 +103,16 @@ int lastAftertouch;
 const uint8_t MODE_MIDI = 0;
 const uint8_t MODE_KEYBOARD = 1;
 const uint8_t MODE_MOUSE = 2;
-uint8_t outputMode = MODE_MIDI;
+uint8_t outputMode = MODE_MIDI;  // Always the mode at power-up
+
+// Only the control panel may switch to keyboard or mouse mode, so that stray
+// MIDI cannot start typing or clicking. Over USB it sends these two control
+// changes right before CC 28. Going back to MIDI mode needs no unlock.
+const int unlockCC1 = 33;
+const int unlockValue1 = 80;
+const int unlockCC2 = 34;
+const int unlockValue2 = 84;
+bool modeUnlocked = false;
 
 bool midiWithHid = false;  // CC 29: pads also send MIDI in keyboard and mouse mode
 uint8_t mouseSpeed = 40;   // CC 30: pointer speed, 1 - 127
@@ -135,7 +144,7 @@ void setup() {
   usbMIDI.setHandleNoteOn(handleNoteOn);
 
   MIDI.setHandleControlChange(handleControlChange);
-  usbMIDI.setHandleControlChange(handleControlChange);
+  usbMIDI.setHandleControlChange(handleUsbControlChange);
 
     // Do the same for NoteOffs
   MIDI.setHandleNoteOff(handleNoteOff);

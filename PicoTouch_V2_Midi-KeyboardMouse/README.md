@@ -1,7 +1,7 @@
 # PicoTouch V2: MIDI, keyboard and mouse
 
 Firmware for a Raspberry Pi Pico with 21 touch pads (GP2 to GP22) and 3 pots (A0 to A2).
-It starts in MIDI mode. Send CC 28 on MIDI channel 16 to switch to keyboard or mouse mode.
+It always starts in MIDI mode. Use the control panel to switch to keyboard or mouse mode.
 
 ## Building
 
@@ -29,15 +29,26 @@ Settings are not stored: they return to the defaults at power-up.
 | 25 | Touch CC | 0 off, 1 on | 1 |
 | 26 | Notes | 0 off, 1 on | 1 |
 | 27 | CC number for touch CC | 0 off, 1 to 127 | 14 |
-| 28 | What the pads do | 0 MIDI, 1 keyboard, 2 mouse | 0 |
+| 28 | What the pads do | 0 MIDI, 1 keyboard, 2 mouse (1 and 2 need the unlock below) | 0 |
 | 29 | Pads also send MIDI in keyboard and mouse mode | 0 no, 1 yes | 0 |
 | 30 | Pointer speed | 1 to 127 | 40 |
 | 31 | Pots move the mouse in mouse mode | 0 no, 1 yes | 1 |
 | 32 | Report all settings | send 1 | |
+| 33, 34 | Unlock for keyboard and mouse mode | see below | |
 | 40 to 60 | Key for pad 1 to 21 | see below | |
 
 After CC 32 with value 1, the PicoTouch sends its settings over USB on channel 16 with the same
 CC numbers, and ends with CC 32 value 0.
+
+## Switching to keyboard or mouse mode
+
+Only the control panel can do this, so stray MIDI from a DAW or another device can't make the
+PicoTouch type or click. The panel sends three control changes over USB on channel 16, with no other
+channel 16 control change in between: CC 33 value 80, CC 34 value 84, then CC 28 value 1 or 2.
+Without the first two, CC 28 value 1 or 2 is ignored, and from the serial MIDI input it is always ignored.
+Each unlock works for one switch.
+
+CC 28 value 0 goes back to MIDI mode at any time, from USB or serial MIDI, without the unlock.
 
 ## Scales
 

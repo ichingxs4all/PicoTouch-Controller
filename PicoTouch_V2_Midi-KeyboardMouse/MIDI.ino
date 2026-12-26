@@ -11,6 +11,20 @@ void handleNoteOff(byte channel, byte pitch, byte velocity) {
   // Note that NoteOn messages with 0 velocity are interpreted as NoteOffs.
 }
 
+// Control changes from USB. Watches for the unlock sequence of the control panel:
+// both unlock messages in order, directly followed by CC 28.
+void handleUsbControlChange(byte channel, byte number, byte value) {
+  static int unlockStep = 0;  // 1 = first unlock message seen, 2 = both seen
+  if (channel == controlChannel) {
+    modeUnlocked = (unlockStep == 2 && number == 28);
+    if (number == unlockCC1 && value == unlockValue1) unlockStep = 1;
+    else if (unlockStep == 1 && number == unlockCC2 && value == unlockValue2) unlockStep = 2;
+    else unlockStep = 0;
+  }
+  handleControlChange(channel, number, value);
+  modeUnlocked = false;  // Only for this message, never for the serial MIDI input
+}
+
 void handleControlChange(byte channel, byte number, byte value) {
   if (channel == controlChannel) {
     digitalWrite(LED_BUILTIN, HIGH);
@@ -179,7 +193,7 @@ void handleControlChange(byte channel, byte number, byte value) {
         break;
 
       case 28:  //Pads: 0 = MIDI, 1 = keyboard, 2 = mouse
-        if (value <= MODE_MOUSE) {
+        if (value == MODE_MIDI || (value <= MODE_MOUSE && modeUnlocked)) {
           setOutputMode(value);
           if (debug) {
             Serial.print("Mode = ");
