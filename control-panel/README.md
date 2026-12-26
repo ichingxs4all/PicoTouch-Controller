@@ -5,15 +5,23 @@ A single web page that changes the PicoTouch settings over USB MIDI.
 1. Plug in the PicoTouch.
 2. Open `index.html` in Chrome or Edge. Safari does not support Web MIDI.
 3. Click **Connect** and allow MIDI access. If the PicoTouch is not selected for you, choose it from the list.
-4. The panel reads the settings from the PicoTouch. If they differ from the panel's, choose which to keep. After that, each change is sent as you make it.
+4. The panel shows the settings that are on the PicoTouch. After that, each change is sent as you make it.
 
-The PicoTouch goes back to its defaults when it loses power. The panel remembers your settings in the browser, so you can send them again after plugging it back in.
+## Presets
 
-With the original firmware the panel cannot read the settings, the keyboard and mouse modes and the Plinky scales do nothing, and the split falls at a different note than shown. Click **Send all settings** instead.
+The PicoTouch itself stores 8 presets. The panel keeps no copy of the settings.
+
+- **Save** stores the current settings in the chosen preset. If that would replace another preset, click a second time to confirm.
+- **Load** makes the chosen preset current.
+- **Factory default** restores the original settings and MIDI mode. The 8 presets are kept.
+
+The PicoTouch starts with the preset that was last saved or loaded, or with the factory defaults if you used that button last. Changes that you don't save to a preset are lost when it loses power.
+
+Firmware without presets still takes the other settings. The original firmware also can't report its settings, so load the latest firmware to use everything here.
 
 ## Pad modes
 
-The PicoTouch always starts in MIDI mode. It changes to keyboard or mouse only when you choose that in the panel: the panel does not save the mode, and **Send all settings** does not include it.
+The PicoTouch always starts in MIDI mode. It changes to keyboard or mouse only when you choose that in the panel: presets do not include the mode, so loading one never turns those modes on.
 
 - **MIDI** plays notes, as before.
 - **Keyboard** types a key for each pad. Click a pad in the panel to change its key. Keys are positions on the keyboard, so the letter typed follows the computer's keyboard layout.
@@ -43,7 +51,11 @@ All settings are control changes on MIDI channel 16, handled in `MIDI.ino`.
 | 30 | Pointer speed | 1 to 127 | 40 |
 | 31 | Knobs move the pointer in mouse mode | 0 off, 1 on | 1 |
 | 32 | Settings request | 1 asks for all settings; the PicoTouch ends its answer with 0 | |
-| 33, 34 | Mode unlock | 33 with value 80, then 34 with value 84, then 28. Works once | |
+| 33, 34 | Unlock | 33 with value 80, then 34 with value 84, then 28 or 35. Works once | |
+| 35 | Save preset | 1 to 8. Needs the unlock right before it | |
+| 36 | Load preset | 1 to 8. In the PicoTouch's answer: the preset in use, or 0 | |
+| 37 | Factory default | 1 | |
+| 38, 39 | Filled presets, only in the PicoTouch's answer | Bits 0 to 3 for presets 1 to 4, and for 5 to 8 | |
 | 40 to 60 | Key for pads 1 to 21 | USB HID usage code: 0 none, 4 to 115, or 120 to 127 for Ctrl, Shift, Alt and Win / Cmd (left, then right) | 1 to 9, 0, A to K |
 
 Transpose is the root note, played by pad 1. Scale 1 is the exception: there it counts steps of the scale, and the panel stops at 33 so that every pad has a note.
